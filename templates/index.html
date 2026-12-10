@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>The Lost & Found Detective</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #0f172a; color: #f8fafc; max-width: 900px; margin: auto; padding: 20px; }
+    h1 { color: #38bdf8; }
+    .card { background: #1e293b; padding: 20px; border-radius: 12px; margin-bottom: 20px; border: 1px solid #334155; }
+    input, select, textarea, button { width: 100%; padding: 10px; margin: 8px 0; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: white; box-sizing: border-box; }
+    button { background: #0284c7; border: none; font-weight: bold; cursor: pointer; }
+    button:hover { background: #0369a1; }
+    .badge { display: inline-block; padding: 4px 8px; border-radius: 4px; font-size: 12px; font-weight: bold; background: #16a34a; }
+    .pending { background: #d97706; }
+  </style>
+</head>
+<body>
+  <h1>🔍 The Lost & Found Detective</h1>
+  <p>AI-powered agentic platform that matches items, verifies ownership, and facilitates recovery.</p>
+
+  <div class="card">
+    <h2>Report a Lost or Found Item</h2>
+    <form id="reportForm">
+      <select name="type" required>
+        <option value="lost">I Lost an Item</option>
+        <option value="found">I Found an Item</option>
+      </select>
+      <textarea name="description" placeholder="Describe the item (brand, color, unique marks)..." required></textarea>
+      <input type="text" name="location" placeholder="Location (e.g., Library 2nd Floor)" required>
+      <input type="datetime-local" name="timestamp">
+      <input type="text" name="contact" placeholder="Your Email or Phone" required>
+      <input type="file" name="image" accept="image/*">
+      <button type="submit">Submit to AI Detective</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>🤖 Autonomous AI Matches</h2>
+    <div id="matchesList">No matches detected yet. Submit a lost and a found item to test!</div>
+  </div>
+
+  <script>
+    async function loadMatches() {
+      const res = await fetch('/api/matches');
+      const matches = await res.json();
+      const container = document.getElementById('matchesList');
+      if (!matches.length) return;
+
+      container.innerHTML = matches.map(m => `
+        <div class="card" style="background:#0f172a;">
+          <span class="badge ${m.status === 'verified' ? '' : 'pending'}">${m.status.toUpperCase()} (${m.confidence}% Match)</span>
+          <p><strong>Lost:</strong> ${m.lost_desc}</p>
+          <p><strong>Found:</strong> ${m.found_desc} at ${m.location}</p>
+          <p><strong>AI Reasoning:</strong> ${m.reason}</p>
+          <p><strong>Notification:</strong> ${m.notification}</p>
+          ${m.status !== 'verified' ? `
+            <p><strong>Ownership Verification Questions:</strong><br>${m.questions.map((q, i) => `${i+1}. ${q}`).join('<br>')}</p>
+            <input type="text" id="ans-${m.match_id}" placeholder="Type your answers to verify ownership...">
+            <button onclick="verify('${m.match_id}')">Verify Ownership</button>
+          ` : `<p style="color:#4ade80;"><strong>✅ Verified! Recovery Contact:</strong> ${m.recovery_contact}</p>`}
+        </div>
+      `).join('');
+    }
+
+    document.getElementById('reportForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const formData = new FormData(e.target);
+      const res = await fetch('/api/report', { method: 'POST', body: formData });
+      const data = await res.json();
+      alert(data.message);
+      e.target.reset();
+      loadMatches();
+    };
+
+    async function verify(matchId) {
+      const answers = document.getElementById(`ans-${matchId}`).value;
+      const res = await fetch(`/api/verify/${matchId}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ answers })
+      });
+      const data = await res.json();
+      alert(data.feedback);
+      loadMatches();
+    }
+
+    loadMatches();
+  </script>
+</body>
+</html>
